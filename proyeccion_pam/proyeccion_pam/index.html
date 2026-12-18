@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Proyección de personas de 60 años y más · Guanajuato</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyo9pXr8t5O0kIE=" crossorigin="">
+  <style>
+    :root {--navy:#101b56;--blue:#315f9b;--ink:#21324a;--muted:#667b91;--paper:#fff;--border:#d9e4ee;--pale:#edf3fa}
+    * {box-sizing:border-box}
+    body {margin:0;background:#fff;color:var(--ink);font:13px Arial,Helvetica,sans-serif}
+    .wrap {max-width:1220px;margin:auto;padding:10px 12px 15px}
+    .toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:3px 2px 12px}
+    h1 {margin:0;font-size:17px;color:var(--navy);font-weight:700}
+    .sub {margin-top:4px;color:var(--muted);font-size:11px}
+    label {display:flex;align-items:center;gap:9px;color:#395775;font-size:12px;font-weight:600}
+    select {font:inherit;min-width:135px;border:1px solid #9db5cd;border-radius:6px;background:#fff;color:#173d67;padding:8px 9px;cursor:pointer}
+    .kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
+    .kpi {background:var(--pale);border:1px solid #d8e4f1;border-radius:7px;padding:10px 12px}
+    .kpi strong {display:block;font-size:23px;color:var(--navy);letter-spacing:-.25px}
+    .kpi span {font-size:11px;color:#51667c;display:block;margin-bottom:5px}
+    .map-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    .card {border:1px solid var(--border);border-radius:8px;overflow:hidden;background:white}
+    .card-title {padding:11px 12px 5px;font-size:13px;font-weight:700;color:var(--navy)}
+    .card-description {padding:0px 12px 9px;color:var(--muted);font-size:11px;line-height:1.4}
+    .map {height:370px;background:#f8fbff}
+    .legend {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px 11px;border-top:1px solid #e6edf5;font-size:10px;color:#51667b}
+    .legend-label {margin-right:5px;font-weight:700;color:#2b4869}
+    .legend-item {display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+    .swatch {width:11px;height:11px;border:1px solid #bfd0df;border-radius:2px;display:inline-block}
+    .foot {padding:12px 2px 1px;font-size:11px;line-height:1.5;color:var(--muted)}
+    .foot strong {color:var(--ink)}
+    .popup-name {font-weight:700;color:var(--navy);font-size:14px;margin-bottom:3px}
+    .popup-year {font-size:11px;color:#71869b;margin-bottom:8px}
+    .popup-metric {display:flex;justify-content:space-between;gap:15px;margin:6px 0}
+    .popup-metric b {color:#193e77;white-space:nowrap}
+    .leaflet-container {background:#f9fcff!important; font:11px Arial,Helvetica,sans-serif}
+    .leaflet-control-zoom a {width:24px!important;height:24px!important;line-height:23px!important;font-size:15px!important}
+    #status {display:none;margin-top:8px;background:#fff2f1;border:1px solid #e7a7a4;color:#a02525;padding:8px;border-radius:5px}
+    @media(max-width:820px){.map-grid{grid-template-columns:1fr}.map{height:355px}}
+    @media(max-width:450px){.kpis{gap:5px}.kpi{padding:9px 7px}.kpi strong{font-size:16px}.kpi span{font-size:10px}.wrap{padding:8px}.map{height:315px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="toolbar">
+    <div>
+      <h1>Proyecciones de población de 60 años y más · Guanajuato</h1>
+      <div class="sub">46 municipios · Proyecciones de CONAPO · Consulta por año</div>
+    </div>
+    <label for="year">Año
+      <select id="year" aria-label="Seleccionar año de proyección">
+        <option value="2025">2025</option><option value="2030">2030</option>
+        <option value="2035">2035</option><option value="2040">2040</option>
+      </select>
+    </label>
+  </header>
+  <div class="kpis" aria-live="polite">
+    <div class="kpi"><span>Población de 60 años y más</span><strong id="kpi-total">—</strong></div>
+    <div class="kpi"><span>Proporción estatal de 60 años y más</span><strong id="kpi-share">—</strong></div>
+    <div class="kpi"><span>Crecimiento respecto a 2025</span><strong id="kpi-growth">—</strong></div>
+  </div>
+  <div class="map-grid">
+    <section class="card" aria-label="Mapa de cantidad de población mayor por municipio">
+      <div class="card-title">Mapa 1 · Población de 60 años y más</div>
+      <div class="card-description">Número absoluto de personas mayores en cada municipio.</div>
+      <div id="map-abs" class="map"></div>
+      <div id="legend-abs" class="legend"></div>
+    </section>
+    <section class="card" aria-label="Mapa de proporción de población mayor por municipio">
+      <div class="card-title">Mapa 2 · Proporción de población de 60 años y más</div>
+      <div class="card-description">Porcentaje de personas mayores respecto a la población total del municipio.</div>
+      <div id="map-pct" class="map"></div>
+      <div id="legend-pct" class="legend"></div>
+    </section>
+  </div>
+  <div id="status" role="alert"></div>
+  <div class="foot">
+    <strong>Fuente:</strong> CONAPO, reconstrucción y proyecciones de población de los municipios de México 1990–2040 (2024).<br>
+    <strong>Interpretación:</strong> se muestran proyecciones demográficas, no personas usuarias actuales ni necesidades de cuidado medidas directamente.
+    Las escalas de ambos mapas son fijas para permitir comparaciones entre años.
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+'use strict';
+const files = {
+  geo: './E009_Guanajuato_46_municipios_simplificado.geojson',
+  data: './proyeccion_municipal_60_mas.json'
+};
+const absStops = [0,5000,10000,20000,40000,80000,160000,Infinity];
+const absColors = ['#e6f0fa','#bad9ef','#89bfdf','#57a3d0','#337cb2','#18588b','#0c3265'];
+const pctStops = [0,10,12,14,16,20,25,30,Infinity];
+const pctColors = ['#eef9f7','#c9e9e4','#a0d8d0','#72c3b6','#48a897','#278776','#12675b','#08483f'];
+const formatInt = new Intl.NumberFormat('es-MX',{maximumFractionDigits:0});
+const formatPct = new Intl.NumberFormat('es-MX',{minimumFractionDigits:1,maximumFractionDigits:1});
+const maps = {
+  absolute: L.map('map-abs',{scrollWheelZoom:false,attributionControl:false,zoomControl:true}),
+  percent: L.map('map-pct',{scrollWheelZoom:false,attributionControl:false,zoomControl:true})
+};
+let geometry, records, layers={absolute:null,percent:null};
+function byRange(value, thresholds, colors) {
+  for (let i=0;i<colors.length;i++) if(value<thresholds[i+1]) return colors[i];
+  return colors[colors.length-1];
+}
+function safe(s) {return String(s).replace(/[&<>"']/g, a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));}
+function htmlLegend(id, breaks, colors, unit) {
+  const labels=[];
+  for(let i=0;i<colors.length;i++) {
+    const end=breaks[i+1];
+    const label=(i===colors.length-1)?'≥ '+(unit==='%'?breaks[i]+'%':formatInt.format(breaks[i])):
+      (unit==='%'?breaks[i]+'–'+end+'%':(formatInt.format(breaks[i])+'–'+formatInt.format(end)));
+    labels.push('<span class="legend-item"><span class="swatch" style="background:'+colors[i]+'"></span>'+label+'</span>');
+  }
+  document.getElementById(id).innerHTML='<span class="legend-label">'+(unit==='%'?'Porcentaje':'Personas')+'</span>'+labels.join('');
+}
+function popup(name,row,year) {
+  return '<div style="min-width:190px">'+
+    '<div class="popup-name">'+safe(name)+'</div><div class="popup-year">Proyección '+year+'</div>'+
+    '<div class="popup-metric"><span>Población 60+</span><b>'+formatInt.format(row.poblacion_60_mas)+'</b></div>'+
+    '<div class="popup-metric"><span>Proporción 60+</span><b>'+formatPct.format(row.proporcion_60_mas_pct)+'%</b></div>'+
+    '<div class="popup-metric"><span>Población total</span><b>'+formatInt.format(row.poblacion_total)+'</b></div>'+
+    '<div class="popup-metric"><span>Crecimiento 60+ vs. 2025</span><b>+'+formatPct.format(row.crecimiento_pct_60_mas_vs_2025)+'%</b></div></div>';
+}
+function render() {
+  const year=Number(document.getElementById('year').value);
+  const subset=records.filter(r=>r.anio===year);
+  const table=new Map(subset.map(r=>[r.cvegeo,r]));
+  if(table.size!==46) throw Error('Se esperaban 46 municipios para el año '+year);
+  const total=subset.reduce((s,r)=>s+r.poblacion_60_mas,0);
+  const population=subset.reduce((s,r)=>s+r.poblacion_total,0);
+  const baseline=records.filter(r=>r.anio===2025).reduce((s,r)=>s+r.poblacion_60_mas,0);
+  document.getElementById('kpi-total').textContent=formatInt.format(total);
+  document.getElementById('kpi-share').textContent=formatPct.format(total/population*100)+'%';
+  document.getElementById('kpi-growth').textContent='+'+formatPct.format((total/baseline-1)*100)+'%';
+  for(const mode of ['absolute','percent']) {
+    const map=maps[mode];
+    if(layers[mode]) map.removeLayer(layers[mode]);
+    const layer=L.geoJSON(geometry,{
+      style:function(feature){
+        const d=table.get(String(feature.properties.CVEGEO).padStart(5,'0'));
+        if(!d) return {color:'#a5b0bb',weight:0.6,fillColor:'#dedede',fillOpacity:0.85};
+        const col=mode==='absolute'?byRange(d.poblacion_60_mas,absStops,absColors):byRange(d.proporcion_60_mas_pct,pctStops,pctColors);
+        return {color:'#ffffff',weight:0.8,fillColor:col,fillOpacity:1};
+      },
+      onEachFeature:function(feature,l){
+        const code=String(feature.properties.CVEGEO).padStart(5,'0');
+        const row=table.get(code);
+        const name=feature.properties.NOMGEO || row?.municipio || code;
+        if(!row) return;
+        l.bindTooltip('<b>'+safe(name)+'</b><br>'+formatInt.format(row.poblacion_60_mas)+' personas 60+ · '+formatPct.format(row.proporcion_60_mas_pct)+'%',{sticky:true});
+        l.bindPopup(popup(name,row,year),{maxWidth:270,closeButton:true});
+        l.on('mouseover',()=>{l.setStyle({color:'#12345f',weight:2});l.bringToFront();});
+        l.on('mouseout',()=>layer.resetStyle(l));
+      }
+    }).addTo(map);
+    layers[mode]=layer;
+  }
+}
+function statusError(err){document.getElementById('status').style.display='block';document.getElementById('status').textContent='No se pudo cargar el mapa: '+err.message;console.error(err);}
+Promise.all([fetch(files.geo).then(r=>{if(!r.ok)throw Error('GeoJSON '+r.status);return r.json();}),fetch(files.data).then(r=>{if(!r.ok)throw Error('Datos '+r.status);return r.json();})])
+.then(([g,d])=>{
+  geometry=g;records=d;
+  if(!Array.isArray(g.features)||g.features.length!==46)throw Error('El GeoJSON no tiene 46 municipios');
+  if(!Array.isArray(d)||d.length!==184)throw Error('Se esperaban 184 registros (46 municipios × 4 años)');
+  const shape=L.geoJSON(g).getBounds();
+  maps.absolute.fitBounds(shape,{padding:[10,10],animate:false});
+  maps.percent.fitBounds(shape,{padding:[10,10],animate:false});
+  render();
+  document.getElementById('year').addEventListener('change',render);
+  // Ajustar al contenedor cuando Looker Studio cambie el tamaño del iframe.
+  if(typeof ResizeObserver!=='undefined'){
+    const resize=new ResizeObserver(()=>{for(const map of Object.values(maps))map.invalidateSize();});
+    resize.observe(document.getElementById('map-abs'));
+    resize.observe(document.getElementById('map-pct'));
+  }
+  // Mantener el mismo acercamiento geográfico en los dos mapas.
+  let syncing=false;
+  for(const [key,map] of Object.entries(maps))map.on('moveend',()=>{
+    if(syncing)return;syncing=true;
+    const other=maps[key==='absolute'?'percent':'absolute'];
+    other.setView(map.getCenter(),map.getZoom(),{animate:false});
+    syncing=false;
+  });
+})
+.catch(statusError);
+htmlLegend('legend-abs',absStops,absColors,'n');
+htmlLegend('legend-pct',pctStops,pctColors,'%');
+</script>
+</body>
+</html>
